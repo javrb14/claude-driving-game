@@ -418,7 +418,7 @@ addBtn('Empezar de cero',resetAll);
 </script>
 <script>
 const jl=(k,d)=>{try{return JSON.parse(localStorage[k])||d}catch(e){return d}},js=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch(e){}};
-let custom=jl('custom',{}),champ=jl('champ',{i:0,pts:[0,0,0,0,0,0,0,0]}),inChamp=false,gKey='',rec=[],lapN=0,lapT=0,best=null,gm=null,mission=null,police=null,fast=0,note='',noteT=0;
+let custom=jl('custom',{}),inChamp=false,gKey='',rec=[],lapN=0,lapT=0,best=null,gm=null,mission=null,police=null,fast=0,note='',noteT=0;
 const say=t=>{note=t;noteT=4};
 /* Turbo al derrapar y daños */
 const drive0=drive;drive=(o,dt,max,acc,turn,off)=>{const k=1-(o.dmg||0)*.3,st=drive0(o,dt,max*k,acc*k,turn,off);
@@ -445,9 +445,13 @@ if(gm&&best&&lapN>0){const q=best.p[Math.floor((time-lapT)*10)];gm.visible=!!q;i
 if(me.dmg>0&&(me.idx<10||me.idx>N-6)&&Math.abs(me.v)<6){me.dmg=Math.max(0,me.dmg-dt*.4);say(me.dmg?'Reparando en boxes…':'Coche reparado')}};
 /* Campeonato Iberia */
 const STAGES=[['Málaga','paseo'],['Sevilla','luisa'],['Granada','albaicin'],['Valencia','turia'],['Barcelona','montjuic'],['Zaragoza','ebro'],['Bilbao','ria'],['Madrid','castellana'],['Oporto','boavista'],['Lisboa','estoril']];
-function champMenu(){const [c,k]=STAGES[champ.i];menu('Campeonato Iberia',`Etapa ${champ.i+1} de 10: ${T[k].n}.<br>`+DRIVERS.map((n,i)=>[champ.pts[i],n]).sort((a,b)=>b[0]-a[0]).map(([p,n],i)=>`${i+1}. ${n}: ${p}`).join('<br>'),[['Correr la etapa',()=>{const t=T[k].type||'car',go=()=>{travel(c);start(k,t,false);inChamp=true};t=='car'?garage(go):go()}],['Volver',toWorld]])}
-const results1=results;results=()=>{let extra='';if(inChamp&&me){inChamp=false;order().forEach((r,p)=>champ.pts[r.n]+=[10,8,6,5,4,3,2,1][p]);champ.i++;
-if(champ.i>=10){const win=champ.pts[7]==Math.max(...champ.pts);if(win){money+=5000;if(!owned.includes(10))owned.push(10);save()}extra=win?'<br><br>🏆 ¡Campeón de Iberia! 5000 € y el coche Campeón Iberia.':'<br><br>Fin del campeonato. No has ganado el título.';champ={i:0,pts:[0,0,0,0,0,0,0,0]}}else extra=`<br><br>Campeonato: ${champ.pts[7]} puntos.`;js('champ',champ)}results1();$('box').querySelector('p').innerHTML+=extra};
+const SER={iberia:{n:'Campeonato Iberia',key:'champ',s:STAGES},
+f1:{n:'Mundial de Fórmula 1',key:'champ_f1',s:[['Málaga','f1'],['Madrid','castellana'],['Barcelona','montmelo'],['Valencia','marina'],['Lisboa','estoril']]},
+moto:{n:'Mundial de MotoGP',key:'champ_moto',s:[['Málaga','moto'],['Sevilla','cartuja'],['Madrid','jarama'],['Zaragoza','actur'],['Oporto','douro']]}};
+const zero=()=>({i:0,pts:[0,0,0,0,0,0,0,0]}),loadChamp=id=>jl(SER[id].key,zero());
+function champMenu(id){const se=SER[id],ch=loadChamp(id),[c,k]=se.s[ch.i];menu(se.n,`Etapa ${ch.i+1} de ${se.s.length}: ${T[k].n}.<br>`+DRIVERS.map((n,i)=>[ch.pts[i],n]).sort((a,b)=>b[0]-a[0]).map(([p,n],i)=>`${i+1}. ${n}: ${p}`).join('<br>'),[['Correr la etapa',()=>{const t=T[k].type||(id=='iberia'?'car':k),go=()=>{travel(c);start(k,t,false);inChamp=id};t=='car'?garage(go):go()}],['Volver',extras]])}
+const results1=results;results=()=>{let extra='';if(inChamp&&me){const id=inChamp,se=SER[id];let ch=loadChamp(id);inChamp=false;order().forEach((r,p)=>ch.pts[r.n]+=[10,8,6,5,4,3,2,1][p]);ch.i++;
+if(ch.i>=se.s.length){const win=ch.pts[7]==Math.max(...ch.pts),prize=id=='iberia'?5000:4000;if(win){money+=prize;if(id=='iberia'&&!owned.includes(10))owned.push(10);save()}extra=win?`<br><br>🏆 ¡Ganas el ${se.n}! Premio: ${prize} €`+(id=='iberia'?' y el coche Campeón Iberia.':'.'):`<br><br>Fin del ${se.n}. No has ganado el título.`;ch=zero()}else extra=`<br><br>${se.n}: ${ch.pts[7]} puntos.`;js(se.key,ch)}results1();$('box').querySelector('p').innerHTML+=extra};
 /* Misiones */
 const spot=()=>Math.random()<.5?[roadsX[Math.random()*5|0],rnd(-220,120)]:[rnd(-230,230),roadsZ[Math.random()*4|0]];
 function target(c){const [x,z]=spot(),m=cyl(curW,4,4,c==0xffd23f?3:10,c,x,c==0xffd23f?1.5:5,z,12);m.material=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.6});return m}
@@ -473,8 +477,8 @@ if(P.dmg&&EVENTS.some(e=>e.k=='tienda'&&Math.hypot(P.x-e.x,P.z-e.z)<12)){P.dmg=0
 const hud2=hud;hud=()=>{hud2();const o=mode=='world'?P:me;noteT-=1/60;let t='';if(o&&o.boost>0)t+='\n🔥 TURBO';if(o&&o.dmg)t+=`\nDaños ${Math.round(o.dmg*100)} %`+(mode=='world'?' (repara en la tienda)':' (para en meta)');
 if(mode!='world'&&best)t+='\nMejor vuelta '+best.t.toFixed(1)+' s';if(mission&&mode=='world')t+=`\nMisión: ${Math.ceil(mission.t)} s`;if(noteT>0)t+='\n'+note;$('hud').innerHTML+=t};
 const mini1=minimap;minimap=()=>{mini1();if(mode=='world'&&mission)for(const m of mission.m){mx.fillStyle='#ffd23f';mx.fillRect(135+m.position.x*.5,135+m.position.z*.5,10,10)}};
-function extras(){menu('Extras','',[['Campeonato Iberia',champMenu],['Taller: personalizar coche',workshop],['Misiones en la ciudad',missions],['Volver',toWorld]])}
-function clearExtras(){custom={};champ={i:0,pts:[0,0,0,0,0,0,0,0]};endMission();P.dmg=0;try{for(const k of Object.keys(localStorage))if(k.startsWith('g_')||k=='custom'||k=='champ')localStorage.removeItem(k)}catch(e){}}
+function extras(){menu('Extras','',[['Campeonato Iberia',()=>champMenu('iberia')],['Mundial de Fórmula 1',()=>champMenu('f1')],['Mundial de MotoGP',()=>champMenu('moto')],['Taller: personalizar coche',workshop],['Misiones en la ciudad',missions],['Volver',toWorld]])}
+function clearExtras(){custom={};endMission();P.dmg=0;try{for(const k of Object.keys(localStorage))if(k.startsWith('g_')||k=='custom'||k.startsWith('champ'))localStorage.removeItem(k)}catch(e){}}
 const pause3=pause;pause=()=>{const inCity=mode=='world';pause3();if(inCity)addBtn('Extras',extras)};
 addBtn('Extras',extras);fresh();
 </script>
